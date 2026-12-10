@@ -97,7 +97,7 @@ done
 # ---- artifact-name wiring ----
 # The validate step reads the input only through env, and the upload names the artifact only from the
 # validated output (matched literally, so a refactor that bypasses validation fails here).
-t() { grep -qxF '          ARTIFACT_NAME: ${{ inputs.artifact-name }}' "$WF" && [ "$(grep -cF 'inputs.artifact-name' "$WF")" = 1 ]; }
+t() { awk '/^      - name: Validate inputs$/ { v = 1; next } v && /^      - / { exit } v' "$WF" | grep -qxF '          ARTIFACT_NAME: ${{ inputs.artifact-name }}' && [ "$(grep -cF 'inputs.artifact-name' "$WF")" = 1 ]; }
 check "wiring: artifact-name reaches validate through env only" t
 
 t() { awk '/^      - name: Upload test results$/ { up = 1; next } up && /^      - / { exit } up' "$WF" | grep -qxF '          name: ${{ steps.validate.outputs.artifact }}'; }
