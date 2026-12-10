@@ -39,6 +39,10 @@ on:
         description: "SDK to install when the repo has no global.json (e.g. 10.0.x). Leave empty to use global.json."
         type: string
         default: ""
+      artifact-name:
+        description: "Name of the TRX results artifact. Set a distinct one in each job when a caller runs this workflow for several test projects."
+        type: string
+        default: "test-results"
       timeout-minutes:
         description: "Job timeout in minutes."
         type: number
@@ -65,6 +69,7 @@ jobs:
           TEST_PROJECT: ${{ inputs.test-project }}
           TEST_ASSEMBLY: ${{ inputs.test-assembly }}
           BUILD_PROJECT: ${{ inputs.build-project }}
+          ARTIFACT_NAME: ${{ inputs.artifact-name }}
         # Error messages never echo the raw input (a newline in it could
         # inject workflow commands).
         run: |
@@ -79,10 +84,13 @@ jobs:
             [[ "$build" =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]*$ ]] || { echo "::error::build-project must be a relative path of letters, digits, '.', '_', '-' and '/'"; exit 1; }
             [[ "/$build/" != */../* && "/$build/" != */./* && "$build" != *//* ]] || { echo "::error::build-project must not contain '.', '..' or empty path segments"; exit 1; }
           fi
+          artifact="${ARTIFACT_NAME:-test-results}"
+          [[ "$artifact" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || { echo "::error::artifact-name must be letters, digits, '.', '_' and '-'"; exit 1; }
           {
             echo "project=$project"
             echo "assembly=$assembly"
             echo "build=$build"
+            echo "artifact=$artifact"
           } >> "$GITHUB_OUTPUT"
 
       - name: Checkout
@@ -187,6 +195,6 @@ jobs:
         if: always() && steps.validate.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
+          name: ${{ steps.validate.outputs.artifact }}
           path: ${{ steps.validate.outputs.project }}/TestResults/test-results.trx
           if-no-files-found: error

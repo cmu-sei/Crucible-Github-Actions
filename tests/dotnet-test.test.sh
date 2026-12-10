@@ -80,6 +80,20 @@ for bad in 'a b' 'x;y' '../x' 'x/y'; do
   check "validate: test-assembly $(printf %q "$bad") rejected" t
 done
 
+t() { run_step validate TEST_PROJECT=Ok.Tests; [ "$rc" = 0 ] && [ "$(out_val artifact)" = test-results ]; }
+check "validate: artifact-name unset -> test-results" t
+
+t() { run_step validate TEST_PROJECT=Ok.Tests ARTIFACT_NAME=; [ "$rc" = 0 ] && [ "$(out_val artifact)" = test-results ]; }
+check "validate: artifact-name empty -> test-results" t
+
+t() { run_step validate TEST_PROJECT=Ok.Tests ARTIFACT_NAME=test-results-hypervisor; [ "$rc" = 0 ] && [ "$(out_val artifact)" = test-results-hypervisor ]; }
+check "validate: explicit artifact-name kept" t
+
+for bad in 'a b' 'x/y' 'x\y' 'a:b' 'a"b' '-x' '$(id)' $'x\n::warning::y'; do
+  t() { run_step validate TEST_PROJECT=Ok.Tests ARTIFACT_NAME="$bad"; [ "$rc" = 1 ] && [ "$(wc -l < "$ERR")" = 1 ] && grep -qx "::error::artifact-name must [^:]*" "$ERR" && [ ! -s "$OUT" ]; }
+  check "validate: artifact-name $(printf %q "$bad") rejected without echoing it" t
+done
+
 # ---- Detect test runner ----
 t() { rm -f "$WORK/global.json"; run_step runner; [ "$rc" = 0 ] && [ "$(out_val mode)" = vstest ]; }
 check "runner: no global.json -> vstest" t
