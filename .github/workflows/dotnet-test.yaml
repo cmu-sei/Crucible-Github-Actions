@@ -85,7 +85,7 @@ jobs:
             [[ "/$build/" != */../* && "/$build/" != */./* && "$build" != *//* ]] || { echo "::error::build-project must not contain '.', '..' or empty path segments"; exit 1; }
           fi
           artifact="${ARTIFACT_NAME:-test-results}"
-          [[ "$artifact" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || { echo "::error::artifact-name must be letters, digits, '.', '_' and '-'"; exit 1; }
+          [[ "$artifact" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || { echo "::error::artifact-name must start with a letter, digit or '_' and contain only letters, digits, '.', '_' and '-'"; exit 1; }
           {
             echo "project=$project"
             echo "assembly=$assembly"

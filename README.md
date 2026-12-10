@@ -825,7 +825,7 @@ Runs share the concurrency group `dotnet-test-<repository>-<workflow>-<ref>-<tes
 | `build-project` |  | Project or solution to restore and build, relative to the repository root. Set it to the test project when the solution contains a project that can't build from a clean checkout. | `""` (the repository root) |
 | `expect-postgres` |  | Fail unless the log shows the PostgreSQL banner. | `true` |
 | `dotnet-version` |  | SDK to install when the repository has no `global.json` (e.g. `10.0.x`). Leave empty to use `global.json`. | `""` |
-| `artifact-name` |  | Name of the TRX results artifact: letters, digits, `.`, `_` and `-`. Set a distinct one in each job when the caller runs the workflow for several test projects. | `test-results` |
+| `artifact-name` |  | Name of the TRX results artifact: letters, digits, `.`, `_` and `-`, starting with a letter, digit or `_`. Set a distinct one in each job when the caller runs the workflow for several test projects. | `test-results` |
 | `timeout-minutes` |  | Job timeout. | `30` |
 
 #### Required Permissions
