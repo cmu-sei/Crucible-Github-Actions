@@ -803,7 +803,7 @@ Provenance and trusted publishing are different things. **Provenance** (`--prove
 
 `.github/workflows/dotnet-test.yaml` is a `workflow_call` reusable workflow that builds an API repository and runs its xUnit v3 test project against PostgreSQL (the shared Crucible API test harness, which starts PostgreSQL itself through Testcontainers).
 
-One job restores, builds and tests, then checks the log for the harness's `[<assembly>] database provider: PostgreSQL` banner (so a harness change cannot silently stop exercising PostgreSQL) and uploads the TRX results as the `test-results` artifact, also when tests fail.
+One job restores, builds and tests, then checks the log for the harness's `[<assembly>] database provider: PostgreSQL` banner (so a harness change cannot silently stop exercising PostgreSQL) and uploads the TRX results as an artifact (`test-results` unless `artifact-name` says otherwise), also when tests fail.
 
 **Test runner.** The workflow reads `test.runner` from the repository's `global.json`, the same setting `dotnet test` reads on the .NET 10 SDK, so CI and local runs always agree:
 
@@ -814,7 +814,7 @@ One job restores, builds and tests, then checks the log for the harness's `[<ass
 
 `dotnet run` is used rather than `dotnet test` for Microsoft.Testing.Platform because `dotnet test` does not forward the test app's console or xUnit diagnostic messages, so the banner would never reach the log. Either way the results land in `<test-project>/TestResults/test-results.trx`.
 
-Runs share the concurrency group `dotnet-test-<repository>-<workflow>-<ref>-<test-project>` with `cancel-in-progress: true`, so a newer push supersedes a run still in flight, while a caller with one job per test project runs them side by side.
+Runs share the concurrency group `dotnet-test-<repository>-<workflow>-<ref>-<test-project>` with `cancel-in-progress: true`, so a newer push supersedes a run still in flight, while a caller with one job per test project runs them side by side. Give each of those jobs its own `artifact-name`: otherwise the run keeps one `test-results` artifact per job, which the run page and `gh run download -n` cannot tell apart.
 
 #### Inputs
 
@@ -825,6 +825,7 @@ Runs share the concurrency group `dotnet-test-<repository>-<workflow>-<ref>-<tes
 | `build-project` |  | Project or solution to restore and build, relative to the repository root. Set it to the test project when the solution contains a project that can't build from a clean checkout. | `""` (the repository root) |
 | `expect-postgres` |  | Fail unless the log shows the PostgreSQL banner. | `true` |
 | `dotnet-version` |  | SDK to install when the repository has no `global.json` (e.g. `10.0.x`). Leave empty to use `global.json`. | `""` |
+| `artifact-name` |  | Name of the TRX results artifact: letters, digits, `.`, `_` and `-`, starting with a letter, digit or `_`. Set a distinct one in each job when the caller runs the workflow for several test projects. | `test-results` |
 | `timeout-minutes` |  | Job timeout. | `30` |
 
 #### Required Permissions

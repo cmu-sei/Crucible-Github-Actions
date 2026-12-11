@@ -80,6 +80,29 @@ for bad in 'a b' 'x;y' '../x' 'x/y'; do
   check "validate: test-assembly $(printf %q "$bad") rejected" t
 done
 
+t() { run_step validate TEST_PROJECT=Ok.Tests; [ "$rc" = 0 ] && [ "$(out_val artifact)" = test-results ]; }
+check "validate: artifact-name unset -> test-results" t
+
+t() { run_step validate TEST_PROJECT=Ok.Tests ARTIFACT_NAME=; [ "$rc" = 0 ] && [ "$(out_val artifact)" = test-results ]; }
+check "validate: artifact-name empty -> test-results" t
+
+t() { run_step validate TEST_PROJECT=Ok.Tests ARTIFACT_NAME=test-results-hypervisor; [ "$rc" = 0 ] && [ "$(out_val artifact)" = test-results-hypervisor ]; }
+check "validate: explicit artifact-name kept" t
+
+for bad in 'a b' 'x/y' 'x\y' 'a:b' 'a"b' '-x' '.x' '$(id)' $'x\n::warning::y'; do
+  t() { run_step validate TEST_PROJECT=Ok.Tests ARTIFACT_NAME="$bad"; [ "$rc" = 1 ] && [ "$(wc -l < "$ERR")" = 1 ] && grep -qx "::error::artifact-name must [^:]*" "$ERR" && [ ! -s "$OUT" ]; }
+  check "validate: artifact-name $(printf %q "$bad") rejected without echoing it" t
+done
+
+# ---- artifact-name wiring ----
+# The validate step reads the input only through env, and the upload names the artifact only from the
+# validated output (matched literally, so a refactor that bypasses validation fails here).
+t() { awk '/^      - name: Validate inputs$/ { v = 1; next } v && /^      - / { exit } v' "$WF" | grep -qxF '          ARTIFACT_NAME: ${{ inputs.artifact-name }}' && [ "$(grep -cF 'inputs.artifact-name' "$WF")" = 1 ]; }
+check "wiring: artifact-name reaches validate through env only" t
+
+t() { awk '/^      - name: Upload test results$/ { up = 1; next } up && /^      - / { exit } up' "$WF" | grep -qxF '          name: ${{ steps.validate.outputs.artifact }}'; }
+check "wiring: the upload step names the artifact from the validated output" t
+
 # ---- Detect test runner ----
 t() { rm -f "$WORK/global.json"; run_step runner; [ "$rc" = 0 ] && [ "$(out_val mode)" = vstest ]; }
 check "runner: no global.json -> vstest" t
