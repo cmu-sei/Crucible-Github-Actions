@@ -19,17 +19,18 @@ def list_tags(repo_dir: Path) -> List[str]:
     return [line for line in result.stdout.splitlines() if line.strip()]
 
 
-# A pre-release label right after X.Y.Z (`4.0.0-rc1`, `v4.0.0-beta.2`). Only
+# A pre-release label right after the tag's first X.Y.Z (`4.0.0-rc1`,
+# `v4.0.0-beta.2`), so build metadata (`4.0.0+build.2026.12.17-dev`) isn't. Only
 # these labels: post-release builds such as `2.3.4-hotfix2` or `1.8.3-dbg01`
 # do reach the chart, so they stay eligible as a baseline.
 _PRERELEASE_TAG_RE = re.compile(
-    r"\d+\.\d+\.\d+-(?:rc|alpha|beta|preview|dev)(?![a-z])",
+    r"[^0-9]*\d+\.\d+\.\d+-(?:rc|alpha|beta|preview|dev)(?![a-z])",
     re.IGNORECASE | re.ASCII,
 )
 
 
 def is_prerelease_tag(tag: str) -> bool:
-    return bool(_PRERELEASE_TAG_RE.search(tag))
+    return bool(_PRERELEASE_TAG_RE.match(tag))
 
 
 def previous_tag(repo_dir: Path, target_tag: str) -> Optional[str]:

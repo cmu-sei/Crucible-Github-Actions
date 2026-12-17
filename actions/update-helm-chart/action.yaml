@@ -108,14 +108,13 @@ runs:
     # final releases only, and the version parsed from `4.0.0-rc1` would be
     # `4.0.0`, a release that doesn't exist yet. `-rc` counts when it ends the
     # tag or name or isn't followed by an ASCII letter (`-rc1`, `-rc.2`,
-    # `-RC-3`), so `-rcache` doesn't. `LC_ALL: C` keeps ranges and case
-    # folding ASCII, so the match doesn't depend on the runner's locale.
+    # `-RC-3`), so `-rcache` doesn't. The letters are listed rather than given
+    # as a range, which some locales stretch to accented letters.
     # An empty `enabled` counts as the default (e.g. an unset repository variable).
     - name: Check whether to open a helm-charts PR
       id: gate
       shell: bash
       env:
-        LC_ALL: C
         ENABLED: ${{ inputs.enabled }}
         RELEASE_BODY: ${{ github.event.release.body }}
         PRERELEASE: ${{ github.event.release.prerelease }}
@@ -131,7 +130,7 @@ runs:
             ;;
         esac
         marker='<!--[[:space:]]*helm-chart-pr:[[:space:]]*false[[:space:]]*-->'
-        rc='-rc([^a-zA-Z]|$)'
+        rc='-rc([^abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]|$)'
         shopt -s nocasematch
         if [ "$pr_enabled" = false ]; then
           echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the enabled input is false."

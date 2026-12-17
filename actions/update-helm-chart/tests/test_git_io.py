@@ -95,6 +95,8 @@ def test_previous_tag_keeps_pre_releases_for_a_pre_release(tmp_path, monkeypatch
         ("3.8.3-debug-2", False),
         ("4.0.0-rcache", False),
         ("4.0.0+build.2026.12.17-hotfix", False),
+        ("4.0.0+build.2026.12.17-dev.2", False),
+        ("Player.Api.Client.3.5.1-rc3", True),
     ],
 )
 def test_is_prerelease_tag(tag, expected):
