@@ -97,7 +97,7 @@ A skipped release leaves the chart's `appVersion` behind, so the next release th
 
 #### Settings sync (optional)
 
-When `settings_file` and `settings_file_kind` are set, the action additionally diffs the settings file between the previous and new release tags and propagates added/removed leaf keys:
+When `settings_file` and `settings_file_kind` are set, the action additionally diffs the settings file between the previous and new release tags and propagates added/removed leaf keys. For a final release the previous tag is the previous final release: release-candidate tags (`-rc`, as in [Skipping the helm-charts PR](#skipping-the-helm-charts-pr)) are passed over, since they never reached the chart.
 
 - Updates the `env:` block (for `dotnet-appsettings` and `dotnet-conf`) or `settings:` / `settingsYaml:` blocks (for `angular-settings`) in the child chart's `values.yaml`.
 - Mirrors the same changes under the parent chart's subkey in the parent `values.yaml` when `parent_chart_file` is set and the subkey's block already exists. The subkey is derived from the chart folder name.

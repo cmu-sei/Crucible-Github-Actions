@@ -1,6 +1,7 @@
 """Thin wrapper around `git` subprocess calls. Mockable in tests."""
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 from typing import List, Optional
@@ -18,19 +19,34 @@ def list_tags(repo_dir: Path) -> List[str]:
     return [line for line in result.stdout.splitlines() if line.strip()]
 
 
+# Same rule as the action's gate step: `-rc` ending the tag or followed by a
+# non-letter (`-rc1`, `-rc.2`, `-RC-3`), so `-rcache` doesn't count.
+_RELEASE_CANDIDATE_RE = re.compile(r"-rc(?![a-z])", re.IGNORECASE)
+
+
+def is_release_candidate(tag: str) -> bool:
+    return bool(_RELEASE_CANDIDATE_RE.search(tag))
+
+
 def previous_tag(repo_dir: Path, target_tag: str) -> Optional[str]:
     """Return the tag immediately preceding `target_tag` in version order.
 
-    None when target is not in the tag list or is the oldest tag.
+    For a final release, release-candidate tags are passed over: the chart
+    never took them (the action skips pre-releases), and `git` version sort
+    puts `4.0.0-rc1` after `4.0.0`, so `4.0.1` would otherwise be diffed
+    against `4.0.0-rc1`.
+
+    None when target is not in the tag list or no earlier tag qualifies.
     """
     tags = list_tags(repo_dir)
     try:
         idx = tags.index(target_tag)
     except ValueError:
         return None
-    if idx + 1 >= len(tags):
-        return None
-    return tags[idx + 1]
+    earlier = tags[idx + 1 :]
+    if not is_release_candidate(target_tag):
+        earlier = [tag for tag in earlier if not is_release_candidate(tag)]
+    return earlier[0] if earlier else None
 
 
 def show_file_at_ref(
