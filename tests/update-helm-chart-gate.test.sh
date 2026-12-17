@@ -145,8 +145,8 @@ gate_env="$(awk '
   in_gate && /^      env:$/ { in_env = 1; next }
   in_env { if ($0 !~ /^        /) exit; print }
 ' "$ACTION")"
-t() { printf '%s\n' "$gate_env" > "$ERR"; grep -qx '        ENABLED: \${{ inputs.enabled }}' <<<"$gate_env" && grep -qx '        RELEASE_BODY: \${{ github.event.release.body }}' <<<"$gate_env" && grep -qx '        PRERELEASE: \${{ github.event.release.prerelease }}' <<<"$gate_env" && grep -qx '        RELEASE_TAG: \${{ inputs.release_tag }}' <<<"$gate_env" && grep -qx '        RELEASE_NAME: \${{ github.event.release.name }}' <<<"$gate_env"; }
-check "the gate binds enabled, the notes, the pre-release flag, tag and name in its own env" t
+t() { printf '%s\n' "$gate_env" > "$ERR"; grep -qx '        LC_ALL: C' <<<"$gate_env" && grep -qx '        ENABLED: \${{ inputs.enabled }}' <<<"$gate_env" && grep -qx '        RELEASE_BODY: \${{ github.event.release.body }}' <<<"$gate_env" && grep -qx '        PRERELEASE: \${{ github.event.release.prerelease }}' <<<"$gate_env" && grep -qx '        RELEASE_TAG: \${{ inputs.release_tag }}' <<<"$gate_env" && grep -qx '        RELEASE_NAME: \${{ github.event.release.name }}' <<<"$gate_env"; }
+check "the gate binds the C locale, enabled, the notes, the pre-release flag, tag and name in its own env" t
 t() { ! grep -n '\${{' "$TMP/gate.sh" > "$ERR"; }
 check "the gate's run body has no expressions (inputs reach it through env only)" t
 

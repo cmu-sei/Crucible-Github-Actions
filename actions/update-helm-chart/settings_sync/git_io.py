@@ -19,8 +19,13 @@ def list_tags(repo_dir: Path) -> List[str]:
     return [line for line in result.stdout.splitlines() if line.strip()]
 
 
-# A SemVer pre-release part: `-` right after X.Y.Z (`4.0.0-rc1`, `v4.0.0-beta.2`).
-_PRERELEASE_TAG_RE = re.compile(r"\d+\.\d+\.\d+-")
+# A pre-release label right after X.Y.Z (`4.0.0-rc1`, `v4.0.0-beta.2`). Only
+# these labels: post-release builds such as `2.3.4-hotfix2` or `1.8.3-dbg01`
+# do reach the chart, so they stay eligible as a baseline.
+_PRERELEASE_TAG_RE = re.compile(
+    r"\d+\.\d+\.\d+-(?:rc|alpha|beta|preview|dev)(?![a-z])",
+    re.IGNORECASE | re.ASCII,
+)
 
 
 def is_prerelease_tag(tag: str) -> bool:

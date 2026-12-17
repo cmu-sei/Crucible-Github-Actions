@@ -146,4 +146,4 @@ def test_cli_diffs_a_final_release_against_the_final_before_a_skipped_rc(
     output = gh_out.read_text()
     assert "previous_release_tag=3.8.0" in output
     env = YAML(typ="safe").load((chart_dir / "values.yaml").read_text())["env"]
-    assert set(env) == {"A", "FromRc", "FromFinal"}
+    assert env == {"A": "", "FromRc": "", "FromFinal": ""}

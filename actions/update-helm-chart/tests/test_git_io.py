@@ -58,6 +58,18 @@ def test_previous_tag_falls_back_to_a_pre_release_when_no_final_precedes(
     assert git_io.previous_tag(tmp_path, "1.0.1") == "1.0.0-rc2"
 
 
+def test_previous_tag_keeps_post_release_builds_for_a_final_release(
+    tmp_path, monkeypatch
+):
+    # Hotfix and debug builds reach the chart, so they stay eligible baselines.
+    monkeypatch.setattr(
+        git_io,
+        "list_tags",
+        lambda _: ["2.3.5", "2.3.4-hotfix2", "2.3.4-hotfix1", "2.3.4"],
+    )
+    assert git_io.previous_tag(tmp_path, "2.3.5") == "2.3.4-hotfix2"
+
+
 def test_previous_tag_keeps_pre_releases_for_a_pre_release(tmp_path, monkeypatch):
     monkeypatch.setattr(
         git_io, "list_tags", lambda _: ["4.0.0-rc2", "4.0.0-rc1", "3.8.0"]
@@ -72,9 +84,17 @@ def test_previous_tag_keeps_pre_releases_for_a_pre_release(tmp_path, monkeypatch
         ("v4.0.0-rc.2", True),
         ("4.0.0-RC-3", True),
         ("4.0.0-beta.1", True),
+        ("4.0.0-alpha", True),
+        ("4.0.0-dev3", True),
+        ("4.0.0-preview.1", True),
         ("4.0.0", False),
         ("v4.0.0", False),
         ("release-rc", False),
+        ("2.3.4-hotfix2", False),
+        ("1.8.3-dbg01", False),
+        ("3.8.3-debug-2", False),
+        ("4.0.0-rcache", False),
+        ("4.0.0+build.2026.12.17-hotfix", False),
     ],
 )
 def test_is_prerelease_tag(tag, expected):

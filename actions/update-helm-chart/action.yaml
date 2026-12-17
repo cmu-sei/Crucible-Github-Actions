@@ -108,13 +108,14 @@ runs:
     # final releases only, and the version parsed from `4.0.0-rc1` would be
     # `4.0.0`, a release that doesn't exist yet. `-rc` counts when it ends the
     # tag or name or isn't followed by an ASCII letter (`-rc1`, `-rc.2`,
-    # `-RC-3`), so `-rcache` doesn't; ASCII so the match doesn't depend on
-    # the runner's locale.
+    # `-RC-3`), so `-rcache` doesn't. `LC_ALL: C` keeps ranges and case
+    # folding ASCII, so the match doesn't depend on the runner's locale.
     # An empty `enabled` counts as the default (e.g. an unset repository variable).
     - name: Check whether to open a helm-charts PR
       id: gate
       shell: bash
       env:
+        LC_ALL: C
         ENABLED: ${{ inputs.enabled }}
         RELEASE_BODY: ${{ github.event.release.body }}
         PRERELEASE: ${{ github.event.release.prerelease }}
