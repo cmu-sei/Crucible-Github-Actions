@@ -107,8 +107,9 @@ runs:
     # Pre-releases (release candidates) are skipped too: the chart tracks
     # final releases only, and the version parsed from `4.0.0-rc1` would be
     # `4.0.0`, a release that doesn't exist yet. `-rc` counts when it ends the
-    # tag or name or is followed by a non-letter (`-rc1`, `-rc.2`, `-RC-3`),
-    # so `-rcache` doesn't.
+    # tag or name or isn't followed by an ASCII letter (`-rc1`, `-rc.2`,
+    # `-RC-3`), so `-rcache` doesn't; ASCII so the match doesn't depend on
+    # the runner's locale.
     # An empty `enabled` counts as the default (e.g. an unset repository variable).
     - name: Check whether to open a helm-charts PR
       id: gate
@@ -129,7 +130,7 @@ runs:
             ;;
         esac
         marker='<!--[[:space:]]*helm-chart-pr:[[:space:]]*false[[:space:]]*-->'
-        rc='-rc([^[:alpha:]]|$)'
+        rc='-rc([^a-zA-Z]|$)'
         shopt -s nocasematch
         if [ "$pr_enabled" = false ]; then
           echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the enabled input is false."

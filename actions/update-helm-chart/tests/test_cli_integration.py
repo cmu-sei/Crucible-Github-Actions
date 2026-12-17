@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ruamel.yaml import YAML
+
 
 def _run(cmd: list[str], cwd: Path) -> None:
     subprocess.run(cmd, cwd=cwd, check=True, capture_output=True)
@@ -143,6 +145,5 @@ def test_cli_diffs_a_final_release_against_the_final_before_a_skipped_rc(
 
     output = gh_out.read_text()
     assert "previous_release_tag=3.8.0" in output
-    values_text = (chart_dir / "values.yaml").read_text()
-    assert "FromRc" in values_text
-    assert "FromFinal" in values_text
+    env = YAML(typ="safe").load((chart_dir / "values.yaml").read_text())["env"]
+    assert set(env) == {"A", "FromRc", "FromFinal"}

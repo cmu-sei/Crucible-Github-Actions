@@ -95,7 +95,7 @@ t() { run_gate PRERELEASE=true RELEASE_TAG=4.0.0-rc1 RELEASE_NAME=4.0.0-rc1 RELE
 check "pre-release flag and -rc tag (Player.Ui 4.0.0-rc1): skipped once, reason is the flag" t
 t() { run_gate PRERELEASE='' RELEASE_BODY="$NOTES"; runs; }
 check "no release event (empty pre-release flag): PR opened" t
-for tag in 4.0.0-rc1 v4.0.0-rc.2 4.0.0-RC-3 4.0.0-rc 4.0.0-rc_4; do
+for tag in 4.0.0-rc1 v4.0.0-rc.2 4.0.0-RC-3 4.0.0-rc 4.0.0-rc_4 $'4.0.0-rc\xc3\xa9'; do
   t() { run_gate RELEASE_TAG="$tag" RELEASE_NAME=4.0.0 RELEASE_BODY="$NOTES"; skipped 'release tag contains -rc'; }
   check "tag '$tag' without the flag: PR skipped" t
 done
@@ -145,8 +145,8 @@ gate_env="$(awk '
   in_gate && /^      env:$/ { in_env = 1; next }
   in_env { if ($0 !~ /^        /) exit; print }
 ' "$ACTION")"
-t() { printf '%s\n' "$gate_env" > "$ERR"; grep -qx '        PRERELEASE: \${{ github.event.release.prerelease }}' <<<"$gate_env" && grep -qx '        RELEASE_TAG: \${{ inputs.release_tag }}' <<<"$gate_env" && grep -qx '        RELEASE_NAME: \${{ github.event.release.name }}' <<<"$gate_env"; }
-check "the gate binds the pre-release flag, tag and name in its env" t
+t() { printf '%s\n' "$gate_env" > "$ERR"; grep -qx '        ENABLED: \${{ inputs.enabled }}' <<<"$gate_env" && grep -qx '        RELEASE_BODY: \${{ github.event.release.body }}' <<<"$gate_env" && grep -qx '        PRERELEASE: \${{ github.event.release.prerelease }}' <<<"$gate_env" && grep -qx '        RELEASE_TAG: \${{ inputs.release_tag }}' <<<"$gate_env" && grep -qx '        RELEASE_NAME: \${{ github.event.release.name }}' <<<"$gate_env"; }
+check "the gate binds enabled, the notes, the pre-release flag, tag and name in its own env" t
 t() { ! grep -n '\${{' "$TMP/gate.sh" > "$ERR"; }
 check "the gate's run body has no expressions (inputs reach it through env only)" t
 

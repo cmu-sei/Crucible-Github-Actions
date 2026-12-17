@@ -19,25 +19,24 @@ def list_tags(repo_dir: Path) -> List[str]:
     return [line for line in result.stdout.splitlines() if line.strip()]
 
 
-# Same rule as the action's gate step: `-rc` ending the tag or followed by a
-# non-letter (`-rc1`, `-rc.2`, `-RC-3`), so `-rcache` doesn't count. "Letter"
-# is any Unicode letter, as `[:alpha:]` is under the runner's UTF-8 locale.
-_RELEASE_CANDIDATE_RE = re.compile(r"-rc(?![^\W\d_])", re.IGNORECASE)
+# A SemVer pre-release part: `-` right after X.Y.Z (`4.0.0-rc1`, `v4.0.0-beta.2`).
+_PRERELEASE_TAG_RE = re.compile(r"\d+\.\d+\.\d+-")
 
 
-def is_release_candidate(tag: str) -> bool:
-    return bool(_RELEASE_CANDIDATE_RE.search(tag))
+def is_prerelease_tag(tag: str) -> bool:
+    return bool(_PRERELEASE_TAG_RE.search(tag))
 
 
 def previous_tag(repo_dir: Path, target_tag: str) -> Optional[str]:
     """Return the tag immediately preceding `target_tag` in version order.
 
-    For a final release, release-candidate tags are passed over: the chart
-    never took them (the action skips pre-releases), and `git` version sort
-    puts `4.0.0-rc1` after `4.0.0`, so `4.0.1` would otherwise be diffed
-    against `4.0.0-rc1`.
+    For a final release, the previous final release is preferred over any
+    pre-release tag in between: the action skips pre-releases, so their
+    settings never reached the chart, and `git` version sort puts `4.0.0-rc1`
+    after `4.0.0`, so `4.0.1` would otherwise be diffed against `4.0.0-rc1`.
+    When only pre-release tags precede it, the nearest one is used.
 
-    None when target is not in the tag list or no earlier tag qualifies.
+    None when target is not in the tag list or is the oldest tag.
     """
     tags = list_tags(repo_dir)
     try:
@@ -45,8 +44,10 @@ def previous_tag(repo_dir: Path, target_tag: str) -> Optional[str]:
     except ValueError:
         return None
     earlier = tags[idx + 1 :]
-    if not is_release_candidate(target_tag):
-        earlier = [tag for tag in earlier if not is_release_candidate(tag)]
+    if not is_prerelease_tag(target_tag):
+        finals = [tag for tag in earlier if not is_prerelease_tag(tag)]
+        if finals:
+            return finals[0]
     return earlier[0] if earlier else None
 
 
