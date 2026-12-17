@@ -39,7 +39,7 @@ The action:
 - bumps the chart `version` based on the release type
 - optionally bumps parent charts
 - pushes a feature branch to the Helm charts repository and opens a PR
-- skips all of the above when the release notes contain `<!-- helm-chart-pr: false -->` or `enabled` is `false` (see [Skipping the helm-charts PR](#skipping-the-helm-charts-pr))
+- skips all of the above for pre-releases, when the release notes contain `<!-- helm-chart-pr: false -->`, or when `enabled` is `false` (see [Skipping the helm-charts PR](#skipping-the-helm-charts-pr))
 
 #### Inputs
 
@@ -61,7 +61,7 @@ The action:
 
 #### Outputs
 
-- `skipped` – `true` when the run was skipped by `enabled: false` or the release-notes marker (every other output is then empty), otherwise `false`
+- `skipped` – `true` when the run was skipped by `enabled: false`, a pre-release, or the release-notes marker (every other output is then empty), otherwise `false`
 - `new_app_version` – parsed version string, e.g. `2.5.2`
 - `release_type` – computed release type (`major`/`minor`/`patch`)
 - `new_chart_version` – bumped chart version
@@ -77,7 +77,9 @@ The action:
 
 #### Skipping the helm-charts PR
 
-By default every published release opens a helm-charts PR. To publish a release without one, put this line anywhere in the release notes:
+By default every published final release opens a helm-charts PR. Pre-releases never do. A release counts as a pre-release when its **Set as a pre-release** box is checked, or when its tag or title contains `-rc` followed by anything but a letter a-z, or by nothing (`4.0.0-rc1`, `v4.0.0-rc.2`, `4.0.0-RC-3`), so a release candidate whose box was left unchecked is still skipped. The chart only tracks final releases, and the version read from `4.0.0-rc1` would be `4.0.0`, which isn't released yet. The job log notes whether the flag, the tag or the title matched. The calling workflows run on `published`, which doesn't fire again when a pre-release is promoted to a final release, so give the final release its own tag (`4.0.0` after `4.0.0-rc1`) to get its PR. A pre-release published under the final tag itself gets no PR when it is promoted: update the chart by hand, or delete the release and publish it again as a final release.
+
+To publish a final release without a PR, put this line anywhere in the release notes:
 
 ```markdown
 <!-- helm-chart-pr: false -->
@@ -91,7 +93,7 @@ The flag lives in the release notes because a `release` event carries nothing el
 
 `enabled: false` skips the action for every run of a calling workflow, regardless of the release notes. Use it to switch automatic PRs off for one repository.
 
-A skipped release leaves the chart's `appVersion` behind, so the next release that does open a PR bumps the chart version from there. It does not carry over settings added or removed in the skipped release; the combined PR has to include those.
+A release skipped by the marker or by `enabled: false` leaves the chart's `appVersion` behind, so the next release that does open a PR bumps the chart version from there. It does not carry over settings added or removed in the skipped release; the combined PR has to include those. A skipped pre-release needs nothing extra when its tag carries a pre-release label (`4.0.0-rc1`) and an earlier final release exists: the next final release's settings are diffed against that final release, so the pre-release's settings come along (see [Settings sync](#settings-sync-optional)).
 
 #### Settings sync (optional)
 
@@ -100,6 +102,8 @@ When `settings_file` and `settings_file_kind` are set, the action additionally d
 - Updates the `env:` block (for `dotnet-appsettings` and `dotnet-conf`) or `settings:` / `settingsYaml:` blocks (for `angular-settings`) in the child chart's `values.yaml`.
 - Mirrors the same changes under the parent chart's subkey in the parent `values.yaml` when `parent_chart_file` is set and the subkey's block already exists. The subkey is derived from the chart folder name.
 - Appends a "Settings changes to review" section to the helm-charts PR body listing each added key with the value written, and each removed key, so a human can check the values and update the hand-curated chart README.
+
+For a final release, tags with a pre-release label right after the version (`-rc`, `-alpha`, `-beta`, `-preview` or `-dev`, as in `4.0.0-rc1` or `4.0.0-beta.2`) are passed over when picking the previous tag, since pre-releases don't reach the chart. Post-release builds such as `2.3.4-hotfix2` do, so they still count. A first final release has no earlier final to diff against. When its own pre-releases are the only earlier tags (`1.0.0` after `1.0.0-rc1`, which version sort puts above `1.0.0`), there is no previous tag, so every setting is listed as added. When an earlier version's pre-releases are (`1.0.1` after `1.0.0-rc2`, with no `1.0.0`), the nearest one is used, and settings it added aren't listed; add them by hand. Only the tag text counts: the lookup can't see a release's pre-release box or title. A pre-release that did reach the chart (an unflagged `-beta`, or a PR merged before pre-releases were skipped) is still passed over. Its keys are listed again in the next final release's PR, where keys the chart already has are left as they are and a key removed by hand since is written back. A key it added that the final release drops isn't removed; remove it by hand.
 
 For `dotnet-appsettings`, a new key is inserted with the value the new `appsettings.json` gives it, because that is what the app uses when the setting isn't given: a blank such as `""`, `0` or `false` in the `env:` block sets the key and can change the app's behavior. Strings are double-quoted. Numbers of 1,000,000 or more are written as quoted strings too, because the API charts render env values with `tpl ($val | toString)`, which turns an unquoted `6000000000` into `6e+09`, a value .NET's configuration binder can't read as an `int` or `long`. `appsettings.json` strings are often development values (localhost URLs, connection strings), so the PR body lists every value written for a reviewer to replace where needed. Every new key for `dotnet-conf` and `angular-settings` gets a blank placeholder by type (`""`, `false`, `0`), because a sample `.conf`'s commented lines are mostly examples (`# Pod__Url = pve1.local`), and an Angular `settings.json` holds development URLs. A key the chart already has is never changed. No README edits are made automatically. Re-running the action for the same release is a no-op.
 

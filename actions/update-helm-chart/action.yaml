@@ -52,12 +52,12 @@ inputs:
     required: false
     default: ""
   enabled:
-    description: "Set to false to skip the action (no branch, no PR); empty counts as true. A release whose notes contain <!-- helm-chart-pr: false --> is skipped as well."
+    description: "Set to false to skip the action (no branch, no PR); empty counts as true. A pre-release (the GitHub pre-release flag, or -rc in the tag or release name) and a release whose notes contain <!-- helm-chart-pr: false --> are skipped as well."
     required: false
     default: "true"
 outputs:
   skipped:
-    description: "True when the run was skipped by enabled: false or the release-notes marker; every other output is then empty."
+    description: "True when the run was skipped by enabled: false, a pre-release, or the release-notes marker; every other output is then empty."
     value: ${{ steps.gate.outputs.skipped }}
   new_app_version:
     description: "Normalized application version extracted from the release tag."
@@ -104,6 +104,12 @@ runs:
     # releases carry the marker in their notes; the release form has no other
     # field to hold it. Checking here rather than in each app's workflow keeps
     # every app's workflow unchanged.
+    # Pre-releases (release candidates) are skipped too: the chart tracks
+    # final releases only, and the version parsed from `4.0.0-rc1` would be
+    # `4.0.0`, a release that doesn't exist yet. `-rc` counts when it ends the
+    # tag or name or isn't followed by an ASCII letter (`-rc1`, `-rc.2`,
+    # `-RC-3`), so `-rcache` doesn't. The letters are listed rather than given
+    # as a range, which some locales stretch to accented letters.
     # An empty `enabled` counts as the default (e.g. an unset repository variable).
     - name: Check whether to open a helm-charts PR
       id: gate
@@ -111,6 +117,9 @@ runs:
       env:
         ENABLED: ${{ inputs.enabled }}
         RELEASE_BODY: ${{ github.event.release.body }}
+        PRERELEASE: ${{ github.event.release.prerelease }}
+        RELEASE_TAG: ${{ inputs.release_tag }}
+        RELEASE_NAME: ${{ github.event.release.name }}
       run: |
         case "${ENABLED,,}" in
           true | "") pr_enabled=true ;;
@@ -121,9 +130,19 @@ runs:
             ;;
         esac
         marker='<!--[[:space:]]*helm-chart-pr:[[:space:]]*false[[:space:]]*-->'
+        rc='-rc([^abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]|$)'
         shopt -s nocasematch
         if [ "$pr_enabled" = false ]; then
           echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the enabled input is false."
+          echo "skipped=true" >> "$GITHUB_OUTPUT"
+        elif [ "$PRERELEASE" = true ]; then
+          echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the release is marked as a pre-release."
+          echo "skipped=true" >> "$GITHUB_OUTPUT"
+        elif [[ "$RELEASE_TAG" =~ $rc ]]; then
+          echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the release tag contains -rc."
+          echo "skipped=true" >> "$GITHUB_OUTPUT"
+        elif [[ "$RELEASE_NAME" =~ $rc ]]; then
+          echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the release name contains -rc."
           echo "skipped=true" >> "$GITHUB_OUTPUT"
         elif [[ "$RELEASE_BODY" =~ $marker ]]; then
           echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the release notes contain <!-- helm-chart-pr: false -->."
