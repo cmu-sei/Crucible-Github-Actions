@@ -77,7 +77,7 @@ The action:
 
 #### Skipping the helm-charts PR
 
-By default every published final release opens a helm-charts PR. Pre-releases never do. A release counts as a pre-release when its **Set as a pre-release** box is checked, or when its tag or title contains `-rc` followed by a non-letter or nothing (`4.0.0-rc1`, `v4.0.0-rc.2`, `4.0.0-RC-3`), so a release candidate whose box was left unchecked is still skipped. The chart only tracks final releases, and the version read from `4.0.0-rc1` would be `4.0.0`, which isn't released yet. The job log notes the reason (`Skipping the helm-charts PR because the release is marked as a pre-release.` or `... because the release tag or name contains -rc.`). When the final version ships, cut a new `4.0.0` release to get its PR: the calling workflows run on `published`, which doesn't fire again when an existing pre-release is promoted to a final release.
+By default every published final release opens a helm-charts PR. Pre-releases never do. A release counts as a pre-release when its **Set as a pre-release** box is checked, or when its tag or title contains `-rc` followed by a non-letter or nothing (`4.0.0-rc1`, `v4.0.0-rc.2`, `4.0.0-RC-3`), so a release candidate whose box was left unchecked is still skipped. The chart only tracks final releases, and the version read from `4.0.0-rc1` would be `4.0.0`, which isn't released yet. The job log notes which of the two applied. When the final version ships, cut a new `4.0.0` release to get its PR: the calling workflows run on `published`, which doesn't fire again when an existing pre-release is promoted to a final release.
 
 To publish a final release without a PR, put this line anywhere in the release notes:
 
