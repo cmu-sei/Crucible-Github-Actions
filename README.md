@@ -97,11 +97,13 @@ A skipped release leaves the chart's `appVersion` behind, so the next release th
 
 #### Settings sync (optional)
 
-When `settings_file` and `settings_file_kind` are set, the action additionally diffs the settings file between the previous and new release tags and propagates added/removed leaf keys. For a final release the previous tag is the previous final release: release-candidate tags (`-rc`, as in [Skipping the helm-charts PR](#skipping-the-helm-charts-pr)) are passed over, since they never reached the chart.
+When `settings_file` and `settings_file_kind` are set, the action additionally diffs the settings file between the previous and new release tags and propagates added/removed leaf keys:
 
 - Updates the `env:` block (for `dotnet-appsettings` and `dotnet-conf`) or `settings:` / `settingsYaml:` blocks (for `angular-settings`) in the child chart's `values.yaml`.
 - Mirrors the same changes under the parent chart's subkey in the parent `values.yaml` when `parent_chart_file` is set and the subkey's block already exists. The subkey is derived from the chart folder name.
 - Appends a "Settings changes to review" section to the helm-charts PR body listing each added key with the value written, and each removed key, so a human can check the values and update the hand-curated chart README.
+
+For a final release the previous tag is the previous final release: release-candidate tags (`-rc`, as in [Skipping the helm-charts PR](#skipping-the-helm-charts-pr)) are passed over, since they never reached the chart.
 
 For `dotnet-appsettings`, a new key is inserted with the value the new `appsettings.json` gives it, because that is what the app uses when the setting isn't given: a blank such as `""`, `0` or `false` in the `env:` block sets the key and can change the app's behavior. Strings are double-quoted. Numbers of 1,000,000 or more are written as quoted strings too, because the API charts render env values with `tpl ($val | toString)`, which turns an unquoted `6000000000` into `6e+09`, a value .NET's configuration binder can't read as an `int` or `long`. `appsettings.json` strings are often development values (localhost URLs, connection strings), so the PR body lists every value written for a reviewer to replace where needed. Every new key for `dotnet-conf` and `angular-settings` gets a blank placeholder by type (`""`, `false`, `0`), because a sample `.conf`'s commented lines are mostly examples (`# Pod__Url = pve1.local`), and an Angular `settings.json` holds development URLs. A key the chart already has is never changed. No README edits are made automatically. Re-running the action for the same release is a no-op.
 
