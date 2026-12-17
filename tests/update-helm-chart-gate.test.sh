@@ -140,6 +140,7 @@ t() { grep -q 'RELEASE_BODY: \${{ github.event.release.body }}' "$ACTION" && ! g
 check "release notes reach the gate through env only" t
 # The gate step's own env block, so a binding moved to another step fails.
 gate_env="$(awk '
+  /^    - / { if (in_gate) exit }
   /^      id: gate$/ { in_gate = 1; next }
   in_gate && /^      env:$/ { in_env = 1; next }
   in_env { if ($0 !~ /^        /) exit; print }
