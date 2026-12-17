@@ -20,8 +20,9 @@ def list_tags(repo_dir: Path) -> List[str]:
 
 
 # Same rule as the action's gate step: `-rc` ending the tag or followed by a
-# non-letter (`-rc1`, `-rc.2`, `-RC-3`), so `-rcache` doesn't count.
-_RELEASE_CANDIDATE_RE = re.compile(r"-rc(?![a-z])", re.IGNORECASE)
+# non-letter (`-rc1`, `-rc.2`, `-RC-3`), so `-rcache` doesn't count. "Letter"
+# is any Unicode letter, as `[:alpha:]` is under the runner's UTF-8 locale.
+_RELEASE_CANDIDATE_RE = re.compile(r"-rc(?![^\W\d_])", re.IGNORECASE)
 
 
 def is_release_candidate(tag: str) -> bool:

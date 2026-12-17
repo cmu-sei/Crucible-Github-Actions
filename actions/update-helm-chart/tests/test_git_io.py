@@ -70,6 +70,7 @@ def test_previous_tag_keeps_release_candidates_for_a_release_candidate(
         ("4.0.0", False),
         ("1.0.0-src", False),
         ("4.0.0-rcache", False),
+        ("4.0.0-rc\u00e9", False),
     ],
 )
 def test_is_release_candidate(tag, expected):
