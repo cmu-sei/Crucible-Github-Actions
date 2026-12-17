@@ -137,8 +137,11 @@ runs:
         elif [ "$PRERELEASE" = true ]; then
           echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the release is marked as a pre-release."
           echo "skipped=true" >> "$GITHUB_OUTPUT"
-        elif [[ "$RELEASE_TAG" =~ $rc || "$RELEASE_NAME" =~ $rc ]]; then
-          echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the release tag or name contains -rc."
+        elif [[ "$RELEASE_TAG" =~ $rc ]]; then
+          echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the release tag contains -rc."
+          echo "skipped=true" >> "$GITHUB_OUTPUT"
+        elif [[ "$RELEASE_NAME" =~ $rc ]]; then
+          echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the release name contains -rc."
           echo "skipped=true" >> "$GITHUB_OUTPUT"
         elif [[ "$RELEASE_BODY" =~ $marker ]]; then
           echo "::notice title=Helm chart PR skipped::Skipping the helm-charts PR because the release notes contain <!-- helm-chart-pr: false -->."

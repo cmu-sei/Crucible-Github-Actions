@@ -96,11 +96,11 @@ check "pre-release flag and -rc tag (Player.Ui 4.0.0-rc1): skipped once, reason 
 t() { run_gate PRERELEASE='' RELEASE_BODY="$NOTES"; runs; }
 check "no release event (empty pre-release flag): PR opened" t
 for tag in 4.0.0-rc1 v4.0.0-rc.2 4.0.0-RC-3 4.0.0-rc 4.0.0-rc_4; do
-  t() { run_gate RELEASE_TAG="$tag" RELEASE_NAME=4.0.0 RELEASE_BODY="$NOTES"; skipped 'tag or name contains -rc'; }
+  t() { run_gate RELEASE_TAG="$tag" RELEASE_NAME=4.0.0 RELEASE_BODY="$NOTES"; skipped 'release tag contains -rc'; }
   check "tag '$tag' without the flag: PR skipped" t
 done
 for name in '4.0.0-rc1' 'Player UI 4.0.0-RC1 (preview)'; do
-  t() { run_gate RELEASE_TAG=4.0.0 RELEASE_NAME="$name" RELEASE_BODY="$NOTES"; skipped 'tag or name contains -rc'; }
+  t() { run_gate RELEASE_TAG=4.0.0 RELEASE_NAME="$name" RELEASE_BODY="$NOTES"; skipped 'release name contains -rc'; }
   check "name '$name' without the flag: PR skipped" t
 done
 t() { run_gate RELEASE_TAG='' RELEASE_NAME='' RELEASE_BODY="$NOTES"; runs; }
@@ -111,10 +111,12 @@ for v in 4.0.0 v4.0.0 1.0.0-src 4.0.0-rcache 'Release candidate fixes'; do
 done
 t() { run_gate ENABLED=false PRERELEASE=true RELEASE_TAG=4.0.0-rc1 RELEASE_BODY="$NOTES"; skipped 'enabled input is false'; }
 check "enabled=false and a pre-release: skipped once, reason is the input" t
-t() { run_gate RELEASE_TAG=4.0.0-rc1 RELEASE_BODY='<!-- helm-chart-pr: false -->'; skipped 'tag or name contains -rc'; }
+t() { run_gate RELEASE_TAG=4.0.0-rc1 RELEASE_BODY='<!-- helm-chart-pr: false -->'; skipped 'release tag contains -rc'; }
 check "-rc tag and the marker: skipped once, reason is the tag" t
-t() { run_gate RELEASE_TAG='$(touch pwned)-rc1' RELEASE_NAME='`touch pwned`' RELEASE_BODY="$NOTES"; skipped 'tag or name contains -rc' && [ ! -e "$TMP/pwned" ] && ! grep -qF 'touch pwned' "$ERR"; }
-check "shell syntax in the tag and name is not run or echoed" t
+t() { run_gate RELEASE_TAG='$(touch pwned)-rc1' RELEASE_NAME='`touch pwned`' RELEASE_BODY="$NOTES"; skipped 'release tag contains -rc' && [ ! -e "$TMP/pwned" ] && ! grep -qF 'touch pwned' "$ERR"; }
+check "shell syntax in the tag is not run or echoed" t
+t() { run_gate RELEASE_NAME='$(touch pwned) `touch pwned` -rc1' RELEASE_BODY="$NOTES"; skipped 'release name contains -rc' && [ ! -e "$TMP/pwned" ] && ! grep -qF 'touch pwned' "$ERR"; }
+check "shell syntax in the name is not run or echoed" t
 
 # ---- release notes are data, never code ----
 t() { run_gate RELEASE_BODY='$(touch pwned) `touch pwned` <!-- helm-chart-pr: false -->'; skipped 'release notes contain' && [ ! -e "$TMP/pwned" ]; }
@@ -136,8 +138,16 @@ t() { [ "$first" = "    - name: Check whether to open a helm-charts PR" ] || { e
 check "the gate is the first step" t
 t() { grep -q 'RELEASE_BODY: \${{ github.event.release.body }}' "$ACTION" && ! grep -q 'run:.*github\.event\.release\.body' "$ACTION"; }
 check "release notes reach the gate through env only" t
-t() { grep -q 'PRERELEASE: \${{ github.event.release.prerelease }}' "$ACTION" && grep -q 'RELEASE_NAME: \${{ github.event.release.name }}' "$ACTION" && ! grep -q 'run:.*github\.event\.release\.\(name\|prerelease\)' "$ACTION"; }
-check "pre-release flag and release name reach the gate through env only" t
+# The gate step's own env block, so a binding moved to another step fails.
+gate_env="$(awk '
+  /^      id: gate$/ { in_gate = 1; next }
+  in_gate && /^      env:$/ { in_env = 1; next }
+  in_env { if ($0 !~ /^        /) exit; print }
+' "$ACTION")"
+t() { printf '%s\n' "$gate_env" > "$ERR"; grep -qx '        PRERELEASE: \${{ github.event.release.prerelease }}' <<<"$gate_env" && grep -qx '        RELEASE_TAG: \${{ inputs.release_tag }}' <<<"$gate_env" && grep -qx '        RELEASE_NAME: \${{ github.event.release.name }}' <<<"$gate_env"; }
+check "the gate binds the pre-release flag, tag and name in its env" t
+t() { ! grep -n '\${{' "$TMP/gate.sh" > "$ERR"; }
+check "the gate's run body has no expressions (inputs reach it through env only)" t
 
 echo "update-helm-chart-gate: $pass passed, $fail failed"
 [ "$fail" = 0 ]
